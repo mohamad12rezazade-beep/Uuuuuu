@@ -48,7 +48,7 @@ CURRENCY = "DOGS"
 MIN_GAME_BET = Decimal("50")
 MAX_GAME_BET = None
 MAX_GAME_COUNT_USER = 5
-MAX_GAME_COUNT_BOT = 2
+MAX_GAME_COUNT_BOT = 1
 DEFAULT_REFERRAL_REWARD = Decimal("100")
 MIN_WITHDRAWAL = Decimal("1000")
 GAME_TIMEOUT_MINUTES = 30
@@ -162,46 +162,20 @@ def init_db():
                 banned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 banned_by BIGINT DEFAULT NULL
             )""")
-
             cursor.execute("""
                 DO $$
                 BEGIN
-                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='users' AND column_name='username') THEN
-                        ALTER TABLE users ADD COLUMN username TEXT DEFAULT '';
-                    END IF;
-                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='users' AND column_name='first_name') THEN
-                        ALTER TABLE users ADD COLUMN first_name TEXT DEFAULT '';
-                    END IF;
-                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='users' AND column_name='referrer_id') THEN
-                        ALTER TABLE users ADD COLUMN referrer_id BIGINT DEFAULT NULL;
-                    END IF;
-                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='users' AND column_name='captcha_verified') THEN
-                        ALTER TABLE users ADD COLUMN captcha_verified INTEGER DEFAULT 0;
-                    END IF;
-                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='users' AND column_name='created_at') THEN
-                        ALTER TABLE users ADD COLUMN created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
-                    END IF;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='users' AND column_name='username') THEN ALTER TABLE users ADD COLUMN username TEXT DEFAULT ''; END IF;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='users' AND column_name='first_name') THEN ALTER TABLE users ADD COLUMN first_name TEXT DEFAULT ''; END IF;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='users' AND column_name='referrer_id') THEN ALTER TABLE users ADD COLUMN referrer_id BIGINT DEFAULT NULL; END IF;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='users' AND column_name='captcha_verified') THEN ALTER TABLE users ADD COLUMN captcha_verified INTEGER DEFAULT 0; END IF;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='users' AND column_name='created_at') THEN ALTER TABLE users ADD COLUMN created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP; END IF;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='games' AND column_name='creator_rolls_list') THEN ALTER TABLE games ADD COLUMN creator_rolls_list TEXT DEFAULT ''; END IF;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='games' AND column_name='opponent_rolls_list') THEN ALTER TABLE games ADD COLUMN opponent_rolls_list TEXT DEFAULT ''; END IF;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='games' AND column_name='message_id') THEN ALTER TABLE games ADD COLUMN message_id BIGINT DEFAULT NULL; END IF;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='games' AND column_name='finished_at') THEN ALTER TABLE games ADD COLUMN finished_at TIMESTAMP DEFAULT NULL; END IF;
                 END $$;
             """)
-
-            cursor.execute("""
-                DO $$
-                BEGIN
-                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='games' AND column_name='creator_rolls_list') THEN
-                        ALTER TABLE games ADD COLUMN creator_rolls_list TEXT DEFAULT '';
-                    END IF;
-                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='games' AND column_name='opponent_rolls_list') THEN
-                        ALTER TABLE games ADD COLUMN opponent_rolls_list TEXT DEFAULT '';
-                    END IF;
-                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='games' AND column_name='message_id') THEN
-                        ALTER TABLE games ADD COLUMN message_id BIGINT DEFAULT NULL;
-                    END IF;
-                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='games' AND column_name='finished_at') THEN
-                        ALTER TABLE games ADD COLUMN finished_at TIMESTAMP DEFAULT NULL;
-                    END IF;
-                END $$;
-            """)
-
             cursor.execute("INSERT INTO settings(key, value) VALUES ('bot_enabled', '1') ON CONFLICT (key) DO NOTHING")
             cursor.execute("INSERT INTO settings(key, value) VALUES ('referral_reward', %s) ON CONFLICT (key) DO NOTHING",
                            (str(DEFAULT_REFERRAL_REWARD),))
@@ -303,37 +277,7 @@ def unban_user(user_id):
             db.commit()
 
 def auto_ban_invalid_users():
-    rows = []
-    try:
-        with get_db() as db:
-            with db.cursor(cursor_factory=psycopg2.extras.DictCursor) as cursor:
-                cursor.execute("SELECT user_id, first_name, username FROM users")
-                rows = cursor.fetchall()
-            db.commit()
-    except Exception:
-        logger.exception("auto_ban_invalid_users: select failed")
-        return
-    count = 0
-    for r in rows:
-        try:
-            uid = int(r["user_id"])
-            if is_owner(uid) or is_banned(uid):
-                continue
-            name = (r["first_name"] or "").strip()
-            reason = None
-            if not name:
-                reason = "بدون اسم"
-            else:
-                for d in DOT_CHARS:
-                    if d in name:
-                        reason = f"اسم شامل نقطه ({d})"
-                        break
-            if reason:
-                ban_user(uid, reason=f"auto: {reason}", zero_balance=False)
-                count += 1
-        except Exception:
-            logger.exception(f"auto_ban: failed for {r.get('user_id')}")
-    logger.info("Auto-ban: %s user(s) banned.", count)
+    logger.info("Auto-ban skipped (disabled for performance)")
 
 def ensure_user(user):
     if not user:
@@ -484,7 +428,7 @@ async def fetch_prices():
     return PRICE_CACHE["dogs_usd"], PRICE_CACHE["usdt_toman"]
 
 # ============================================================
-# SAFE TELEGRAM & MEMBERSHIP
+# SAFE TELEGRAM
 # ============================================================
 
 async def safe_send_message(bot, chat_id, text, **kwargs):
@@ -508,10 +452,10 @@ async def safe_delete_message(bot, chat_id, message_id):
     except Exception:
         return False
 
-async def safe_send_dice(bot, chat_id, emoji):
+async def safe_send_dice(bot, chat_id, emoji, **kwargs):
     for attempt in range(6):
         try:
-            return await bot.send_dice(chat_id=chat_id, emoji=emoji)
+            return await bot.send_dice(chat_id=chat_id, emoji=emoji, **kwargs)
         except (TimedOut, NetworkError):
             if attempt < 5:
                 await asyncio.sleep(0.35)
@@ -549,8 +493,7 @@ async def send_join_required(update, context):
         try:
             await update.callback_query.edit_message_text(text, parse_mode="HTML", reply_markup=keyboard)
         except Exception:
-            await context.bot.send_message(chat_id=update.callback_query.message.chat_id, text=text,
-                                           parse_mode="HTML", reply_markup=keyboard)
+            await context.bot.send_message(chat_id=update.callback_query.message.chat_id, text=text, parse_mode="HTML", reply_markup=keyboard)
 
 async def send_captcha(update, context):
     user = update.effective_user
@@ -1554,21 +1497,18 @@ def get_multiplier(game_type):
 
 def parse_game(text):
     text = normalize_digits(text.strip())
-    # فرمت ۱: اسم + مبلغ (مثال: "زوج 50" یا "تاس 50")
     m = re.match(r"^([^\s]+)\s+([0-9]+(?:\.[0-9]+)?)$", text)
     if m:
         name = m.group(1).lower()
         bet = parse_amount(m.group(2))
         if name in GAME_NAMES and bet is not None:
             return (1, GAME_NAMES[name], bet)
-    # فرمت ۲: مبلغ + اسم (مثال: "50 زوج" یا "50 تاس")
     m3 = re.match(r"^([0-9]+(?:\.[0-9]+)?)\s+([^\s]+)$", text)
     if m3:
         bet = parse_amount(m3.group(1))
         name = m3.group(2).lower()
         if name in GAME_NAMES and bet is not None:
             return (1, GAME_NAMES[name], bet)
-    # فرمت ۳: تعداد + اسم + مبلغ (مثال: "3 تاس 50")
     m2 = re.match(r"^(\d+)\s+([^\s]+)\s+([0-9]+(?:\.[0-9]+)?)$", text)
     if m2:
         count = int(m2.group(1))
@@ -1620,9 +1560,88 @@ async def create_game(update, context, count, game_type, bet):
     if bet < MIN_GAME_BET:
         await update.message.reply_text(f"❌ حداقل شرط {money(MIN_GAME_BET)} {CURRENCY} است.")
         return
+
+    # ===== بازی‌های زوج/فرد/بالا/پایین — ربات خودش تاس میندازه =====
     if game_type in BET_GAMES:
-        count = 1
-    elif count > MAX_GAME_COUNT_USER:
+        active = get_active_game_for_user(chat.id, user.id)
+        if active:
+            await update.message.reply_text("⏳ <b>شما در حال حاضر در یک بازی مشغول هستید.</b>", parse_mode="HTML")
+            return
+        try:
+            change_balance(user.id, -bet, "bet_game", f"Bet {game_type}")
+        except ValueError:
+            await update.message.reply_text(f"❌ موجودی شما کافی نیست.\n💰 موجودی: {money(get_balance(user.id))} {CURRENCY}")
+            return
+
+        dice_msg = await safe_send_dice(context.bot, chat.id, "🎲", reply_to_message_id=update.message.message_id)
+        if not dice_msg:
+            try:
+                change_balance(user.id, bet, "bet_refund", "Roll failed")
+            except Exception:
+                pass
+            return
+
+        dice_val = dice_msg.dice.value
+        if game_type == "even":
+            win = dice_val in (2, 4, 6)
+            mult = MULT_DICE_EVEN_ODD
+        elif game_type == "odd":
+            win = dice_val in (1, 3, 5)
+            mult = MULT_DICE_EVEN_ODD
+        elif game_type == "high":
+            win = dice_val in (4, 5, 6)
+            mult = MULT_DICE_UP_DOWN
+        else:
+            win = dice_val in (1, 2, 3)
+            mult = MULT_DICE_UP_DOWN
+
+        pool = bet * 2
+        payout = (bet * mult).quantize(Decimal("0.00000001"))
+        commission = pool - payout
+
+        if win:
+            try:
+                change_balance(user.id, payout, "bet_win", f"Bet {game_type} win")
+            except Exception:
+                pass
+            try:
+                change_balance(OWNER_ID, commission, "commission", f"Bet {game_type}")
+            except Exception:
+                pass
+        else:
+            try:
+                change_balance(OWNER_ID, bet, "commission", f"Bet {game_type} loss")
+            except Exception:
+                pass
+
+        new_balance = get_balance(user.id)
+        emoji, name = GAME_INFO[game_type]
+        if win:
+            text = (
+                f"{emoji} {dice_val}  •  {emoji} {name}\n"
+                f"━━━━━━━━━━━━━━━\n"
+                f"✅  برد\n"
+                f"━━━━━━━━━━━━━━━\n"
+                f"💰  جایزه:  +{money_comma(payout)} {CURRENCY}\n"
+                f"📊  ضریب:   {mult}x\n"
+                f"💼  موجودی: {money_comma(new_balance)}"
+            )
+        else:
+            text = (
+                f"{emoji} {dice_val}  •  {emoji} {name}\n"
+                f"━━━━━━━━━━━━━━━\n"
+                f"❌  باخت\n"
+                f"━━━━━━━━━━━━━━━\n"
+                f"💰  جایزه:  -\n"
+                f"📊  ضریب:   {mult}x\n"
+                f"💼  موجودی: {money_comma(new_balance)}"
+            )
+        await safe_send_message(context.bot, chat.id, text, parse_mode="HTML",
+                                reply_to_message_id=update.message.message_id)
+        return
+
+    # ===== بازی‌های تاس/دارت/بولینگ/بسکتبال =====
+    if count > MAX_GAME_COUNT_USER:
         await update.message.reply_text(f"❌ حداکثر تعداد پرتاب {MAX_GAME_COUNT_USER} است.")
         return
 
@@ -1685,14 +1704,7 @@ def generate_start_text(game_type, mode, creator_id, opponent_id, count):
     mult = get_multiplier(game_type)
 
     if game_type in BET_GAMES:
-        if game_type == "even":
-            desc = "🎰 تاس زوج (۲، ۴، ۶) → برد | تاس فرد (۱، ۳، ۵) → باخت"
-        elif game_type == "odd":
-            desc = "🎰 تاس فرد (۱، ۳، ۵) → برد | تاس زوج (۲، ۴، ۶) → باخت"
-        elif game_type == "high":
-            desc = "📈 تاس بالا (۴، ۵، ۶) → برد | تاس پایین (۱، ۲، ۳) → باخت"
-        else:
-            desc = "📉 تاس پایین (۱، ۲، ۳) → برد | تاس بالا (۴، ۵، ۶) → باخت"
+        desc = ""
     elif game_type == "basketball":
         desc = "🏀 هر نفر گل پشت‌سرهم می‌زند؛ ۴–۵ گل، ۱–۳ بیرون. گل بیشتر برنده."
     elif game_type == "dice":
@@ -1719,7 +1731,6 @@ def generate_start_text(game_type, mode, creator_id, opponent_id, count):
 def generate_result_text(game_type, mode, creator_id, creator_rolls_list, creator_total, opponent_id, opponent_rolls_list, opponent_total, winner_id, winner_payout, win_flag=None):
     emoji, name = GAME_INFO[game_type]
     mult = get_multiplier(game_type)
-
     if game_type in BET_GAMES:
         first_roll = 0
         try:
@@ -1729,11 +1740,8 @@ def generate_result_text(game_type, mode, creator_id, creator_rolls_list, creato
         if win_flag is None:
             win_flag = (winner_id == creator_id)
         status = "✅  برد" if win_flag else "❌  باخت"
-        if win_flag:
-            prize_line = f"💰  جایزه:  +{money_comma(winner_payout)} {CURRENCY}"
-        else:
-            prize_line = f"💰  جایزه:  -"
-        text = (
+        prize_line = f"💰  جایزه:  +{money_comma(winner_payout)} {CURRENCY}" if win_flag else "💰  جایزه:  -"
+        return (
             f"{emoji} {first_roll}  •  {emoji} {name}\n"
             f"━━━━━━━━━━━━━━━\n"
             f"{status}\n"
@@ -1742,8 +1750,6 @@ def generate_result_text(game_type, mode, creator_id, creator_rolls_list, creato
             f"📊  ضریب:   {mult}x\n"
             f"💼  موجودی: {money_comma(get_balance(creator_id))}"
         )
-        return text
-
     creator_name = get_user_display_name(creator_id)
     opponent_name = "🤖 ربات" if mode == "bot" else get_user_display_name(opponent_id)
 
@@ -1757,7 +1763,6 @@ def generate_result_text(game_type, mode, creator_id, creator_rolls_list, creato
 
     c_rolls_fmt = format_rolls(creator_rolls_list, game_type)
     o_rolls_fmt = format_rolls(opponent_rolls_list, game_type)
-
     if winner_id == 0:
         next_tag = user_tag(creator_id)
         return (
@@ -1767,13 +1772,11 @@ def generate_result_text(game_type, mode, creator_id, creator_rolls_list, creato
             f"👤 {next_tag}\n"
             f"{emoji} دوباره {emoji} بفرست."
         )
-
     if winner_id == -1:
         winner_name = "🤖 ربات"
     else:
         winner_name = get_user_display_name(winner_id)
-
-    text = (
+    return (
         f"━━━━━━━━━━ {emoji} ━━━━━━━━━━\n\n"
         f"👤  {safe_name(creator_name)}\n"
         f"{emoji}  {c_rolls_fmt}    ➜  {creator_total}\n\n"
@@ -1787,7 +1790,6 @@ def generate_result_text(game_type, mode, creator_id, creator_rolls_list, creato
         f"📊  ضریب:   {mult}x\n"
         f"━━━━━━━━ {emoji} ━━━━━━━━"
     )
-    return text
 
 async def game_timer_job(context: ContextTypes.DEFAULT_TYPE):
     job = context.job
@@ -1798,7 +1800,6 @@ async def game_timer_job(context: ContextTypes.DEFAULT_TYPE):
     if game["status"] not in ("creator_turn", "opponent_turn", "bot_turn"):
         ACTIVE_TIMERS.pop(game_id, None)
         return
-
     winner_id = None
     payout = Decimal("0")
     win_flag = None
@@ -1809,9 +1810,6 @@ async def game_timer_job(context: ContextTypes.DEFAULT_TYPE):
                 fresh = cursor.fetchone()
                 if not fresh or fresh["status"] not in ("creator_turn", "opponent_turn", "bot_turn"):
                     return
-                loser_id = fresh["creator_id"] if fresh["status"] == "creator_turn" else (
-                    fresh["opponent_id"] if fresh["opponent_id"] and int(fresh["opponent_id"]) > 0 else -1
-                )
                 winner_id = fresh["opponent_id"] if fresh["status"] == "creator_turn" else fresh["creator_id"]
                 bet = Decimal(fresh["bet"])
                 mult = get_multiplier(fresh["game_type"])
@@ -1840,9 +1838,7 @@ async def game_timer_job(context: ContextTypes.DEFAULT_TYPE):
         except Exception:
             db.rollback()
             return
-
     ACTIVE_TIMERS.pop(game_id, None)
-
     if game["game_type"] in BET_GAMES:
         c_list = game["creator_rolls_list"] or ""
         first_roll = 0
@@ -1858,7 +1854,6 @@ async def game_timer_job(context: ContextTypes.DEFAULT_TYPE):
         )
         await safe_send_message(context.bot, game["chat_id"], text, parse_mode="HTML")
         return
-
     emoji, name = GAME_INFO[game["game_type"]]
     if winner_id and int(winner_id) > 0:
         winner_tag = user_tag(int(winner_id))
@@ -2049,33 +2044,8 @@ async def user_game_dice_handler(update, context):
     is_opponent = (game["status"] == "opponent_turn" and user.id == game["opponent_id"])
     if not is_creator and not is_opponent:
         return
-
     if game["game_type"] in BET_GAMES:
-        if not is_creator:
-            return
-        dice_val = message.dice.value
-        with get_db() as db:
-            try:
-                with db.cursor(cursor_factory=psycopg2.extras.DictCursor) as cursor:
-                    cursor.execute("SELECT * FROM games WHERE id = %s FOR UPDATE", (game["id"],))
-                    fresh = cursor.fetchone()
-                    if not fresh or fresh["status"] != "creator_turn":
-                        db.rollback()
-                        return
-                    if fresh["creator_rolls"] >= 1:
-                        db.rollback()
-                        return
-                    cursor.execute(
-                        "UPDATE games SET creator_rolls = 1, creator_rolls_list = %s, creator_total = %s, status = 'finishing' WHERE id = %s",
-                        (str(dice_val), dice_val, fresh["id"])
-                    )
-                    db.commit()
-            except Exception:
-                db.rollback()
-                return
-        await finish_game(context, game["id"])
         return
-
     with get_db() as db:
         try:
             with db.cursor(cursor_factory=psycopg2.extras.DictCursor) as cursor:
@@ -2111,7 +2081,6 @@ async def user_game_dice_handler(update, context):
         except Exception:
             db.rollback()
             return
-
     if new_status == "bot_turn":
         ok = await bot_roll_game(context, game["id"])
         if ok:
@@ -2156,7 +2125,6 @@ async def finish_game(context, game_id):
         except Exception:
             pass
         ACTIVE_TIMERS.pop(game_id, None)
-
     with get_db() as db:
         try:
             with db.cursor(cursor_factory=psycopg2.extras.DictCursor) as cursor:
@@ -2174,52 +2142,30 @@ async def finish_game(context, game_id):
                 o_list = game["opponent_rolls_list"] or ""
                 c_total = int(game["creator_total"])
                 o_total = int(game["opponent_total"])
-
                 winner_id = None
                 win_flag_creator = None
-
                 if gt in BET_GAMES:
-                    try:
-                        first_roll = int(c_list.split(",")[0])
-                    except Exception:
-                        first_roll = 0
-                    if gt == "even":
-                        win_flag_creator = first_roll in (2, 4, 6)
-                        mult = MULT_DICE_EVEN_ODD
-                    elif gt == "odd":
-                        win_flag_creator = first_roll in (1, 3, 5)
-                        mult = MULT_DICE_EVEN_ODD
-                    elif gt == "high":
-                        win_flag_creator = first_roll in (4, 5, 6)
-                        mult = MULT_DICE_UP_DOWN
-                    else:
-                        win_flag_creator = first_roll in (1, 2, 3)
-                        mult = MULT_DICE_UP_DOWN
-                    winner_id = c_id if win_flag_creator else (int(o_id) if o_id and int(o_id) > 0 else -1)
-                else:
-                    mult = get_multiplier(gt)
-                    if c_total == o_total:
-                        cursor.execute("UPDATE games SET status = 'creator_turn', creator_rolls = 0, opponent_rolls = 0, creator_rolls_list = '', opponent_rolls_list = '', creator_total = 0, opponent_total = 0 WHERE id = %s", (game_id,))
-                        db.commit()
-                        text = generate_result_text(gt, mode, c_id, c_list, c_total, o_id, o_list, o_total, 0, 0)
-                        await safe_send_message(context.bot, game["chat_id"], text, parse_mode="HTML")
-                        schedule_game_timer(context.application, game_id)
-                        return
-                    winner_id = c_id if c_total > o_total else (int(o_id) if o_id and int(o_id) > 0 else -1)
-
+                    return
+                mult = get_multiplier(gt)
+                if c_total == o_total:
+                    cursor.execute("UPDATE games SET status = 'creator_turn', creator_rolls = 0, opponent_rolls = 0, creator_rolls_list = '', opponent_rolls_list = '', creator_total = 0, opponent_total = 0 WHERE id = %s", (game_id,))
+                    db.commit()
+                    text = generate_result_text(gt, mode, c_id, c_list, c_total, o_id, o_list, o_total, 0, 0)
+                    await safe_send_message(context.bot, game["chat_id"], text, parse_mode="HTML")
+                    schedule_game_timer(context.application, game_id)
+                    return
+                winner_id = c_id if c_total > o_total else (int(o_id) if o_id and int(o_id) > 0 else -1)
                 pool = bet * 2
                 payout = (bet * mult).quantize(Decimal("0.00000001"))
                 commission = pool - payout
                 if commission < 0:
                     commission = Decimal("0")
-
                 def credit(uid, amt, ttype, desc):
                     if not isinstance(uid, int) or uid <= 0:
                         return
                     cursor.execute("INSERT INTO users(user_id, balance) VALUES (%s, '0') ON CONFLICT (user_id) DO NOTHING", (uid,))
                     cursor.execute("UPDATE users SET balance = CAST(balance AS NUMERIC) + %s WHERE user_id = %s", (str(amt), uid))
                     cursor.execute("INSERT INTO transactions(user_id, type, amount, description) VALUES (%s, %s, %s, %s)", (uid, ttype, str(amt), desc))
-
                 credit(winner_id, payout, "game_win", f"Win {game_id}")
                 credit(OWNER_ID, commission, "commission", f"Comm {game_id}")
                 cursor.execute("UPDATE games SET status = 'finished', finished_at = CURRENT_TIMESTAMP WHERE id = %s", (game_id,))
@@ -2228,7 +2174,6 @@ async def finish_game(context, game_id):
             db.rollback()
             logger.exception("Finish failed")
             return
-
     text = generate_result_text(gt, mode, c_id, c_list, c_total, o_id, o_list, o_total, winner_id, payout, win_flag=win_flag_creator)
     await safe_send_message(context.bot, game["chat_id"], text, parse_mode="HTML")
 
@@ -2316,16 +2261,12 @@ async def text_handler(update, context):
         if has_invalid_name(user):
             ban_user(user.id, reason=get_ban_reason(user), banned_by=None, zero_balance=False)
             return
-
     if await captcha_text_handler(update, context):
         return
-
     if not await require_captcha_and_membership(update, context):
         return
-
     raw_text = message.text.strip()
     text = normalize_digits(raw_text).strip()
-
     step = context.user_data.get("withdraw_step")
     if step == "amount":
         if text == "لغو" or raw_text == "لغو":
@@ -2343,10 +2284,8 @@ async def text_handler(update, context):
             return
         await handle_withdraw_target_id(update, context, text)
         return
-
     if is_owner(user.id) and await admin_balance_by_id(update, context):
         return
-
     if is_owner(user.id):
         m = re.match(r"^شارژ\s+([0-9]+(?:\.[0-9]+)?)$", text)
         if m:
@@ -2356,7 +2295,6 @@ async def text_handler(update, context):
         if m:
             await admin_change_by_reply(update, context, "remove", parse_amount(m.group(1)) or Decimal("0"))
             return
-
     if raw_text == "بن" or raw_text.startswith("بن "):
         if not is_owner(user.id):
             await message.reply_text("❌ فقط مالک ربات می‌تونه بن کنه.")
@@ -2382,7 +2320,6 @@ async def text_handler(update, context):
         except Exception:
             pass
         return
-
     if raw_text.startswith("حذف بن"):
         if not is_owner(user.id):
             await message.reply_text("❌ فقط مالک.")
@@ -2402,7 +2339,6 @@ async def text_handler(update, context):
         except Exception:
             pass
         return
-
     if is_owner(user.id) and message.chat.type == ChatType.PRIVATE:
         if raw_text in ("📊 آمار ربات", "📊 آمار"):
             await send_admin_stats(update, context)
@@ -2438,12 +2374,10 @@ async def text_handler(update, context):
         if raw_text in ("🏠 منوی اصلی", "منوی اصلی"):
             await send_start_menu(context, message.chat.id, user.id)
             return
-
     if is_owner(user.id) and message.chat.type != ChatType.PRIVATE:
         if raw_text in ["📊 آمار ربات", "📊 آمار", "🟢 روشن", "🔴 خاموش", "➕ شارژ DOGS", "➕ شارژ", "➖ کسر DOGS", "➖ کسر", "🏧 برداشت‌های در انتظار", "💰 موجودی کاربران", "🚫 بن کاربر", "✅ آنبن کاربر", "➕ افزایش پاداش", "🏠 منوی اصلی"] or raw_text.startswith("➖ کاهش پاداش"):
             await message.reply_text("❌ پنل مدیریت فقط در پیوی کار می‌کند.", reply_markup=ReplyKeyboardRemove())
             return
-
     if raw_text in ("💰 موجودی", "موجودی", "م", "موجودی من", "balance"):
         await show_balance(update, context)
         return
@@ -2459,7 +2393,6 @@ async def text_handler(update, context):
     if raw_text in ("📚 راهنما", "راهنما", "کمک", "help"):
         await show_help(update, context)
         return
-
     if text.startswith("انتقال"):
         match_id = re.match(r"^انتقال\s+([0-9]+(?:\.[0-9]+)?)\s+(\d{5,15})$", text)
         match_reply = re.match(r"^انتقال\s+([0-9]+(?:\.[0-9]+)?)$", text)
@@ -2471,7 +2404,6 @@ async def text_handler(update, context):
             return
         await message.reply_text("❌ فرمت صحیح:\n1️⃣ <code>انتقال 50</code>\n2️⃣ <code>انتقال 50 123456789</code>", parse_mode="HTML")
         return
-
     game = parse_game(text)
     if game == "count_too_high":
         await message.reply_text(f"❌ حداکثر تعداد پرتاب {MAX_GAME_COUNT_USER} است.\nمثال:\nتاس 50")
@@ -2534,18 +2466,15 @@ def main():
     application.add_handler(CommandHandler("ban", ban_command))
     application.add_handler(CommandHandler("unban", unban_command))
     application.add_handler(CommandHandler("banned", banned_list_command))
-
     application.add_handler(CallbackQueryHandler(membership_callback, pattern=r"^check_membership$"))
     application.add_handler(CallbackQueryHandler(withdraw_callback, pattern=r"^wd_(ok|no)_\d+$"))
     application.add_handler(CallbackQueryHandler(wd_proof_callback, pattern=r"^wd_proof_\d+$"))
     application.add_handler(CallbackQueryHandler(join_game_callback, pattern=r"^join_\d+$"))
     application.add_handler(CallbackQueryHandler(bot_game_callback, pattern=r"^bot_\d+$"))
     application.add_handler(CallbackQueryHandler(cancel_game_callback, pattern=r"^cancel_\d+$"))
-
     application.add_handler(MessageHandler(filters.Dice.ALL, user_game_dice_handler))
     application.add_handler(MessageHandler((filters.PHOTO | filters.VOICE | filters.VIDEO | filters.Document.ALL | filters.AUDIO) & filters.ChatType.PRIVATE, owner_proof_handler))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, text_handler))
-
     application.add_error_handler(error_handler)
     if application.job_queue:
         application.job_queue.run_repeating(cleanup_job, interval=300, first=60)
