@@ -36,13 +36,12 @@ CHANNEL_1_URL = "https://t.me/gap_bet1"
 CHANNEL_2_USERNAME = "@gbnp_ton"
 CHANNEL_2_URL = "https://t.me/gbnp_ton"
 
-GAME_CHAT_USERNAME = "@gap_bet1"
+GAME_CHAT_USERNAME = "gap_bet1"
 GROUP_URL = "https://t.me/gap_bet1"
 
-# ✅ DATABASE جدید (project ref جدید، پورت 5432 برای GitHub Actions / IPv4)
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "postgresql://postgres.pqvuttwpkmhjhnccflxi:Mmad1365277356@aws-0-ap-south-1.pooler.supabase.com:5432/postgres"
+    "postgresql://postgres.pqvuttwpkmhjhnccflxi:YOUR_PASSWORD@aws-0-ap-south-1.pooler.supabase.com:5432/postgres"
 )
 
 CURRENCY = "DOGS"
@@ -163,6 +162,30 @@ def init_db():
                 banned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 banned_by BIGINT DEFAULT NULL
             )""")
+
+            # ✅ اضافه کردن ستون‌های گم‌شده به جدول users (اگه جدول قدیمی باشه)
+            cursor.execute("""
+                DO $$
+                BEGIN
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='users' AND column_name='username') THEN
+                        ALTER TABLE users ADD COLUMN username TEXT DEFAULT '';
+                    END IF;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='users' AND column_name='first_name') THEN
+                        ALTER TABLE users ADD COLUMN first_name TEXT DEFAULT '';
+                    END IF;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='users' AND column_name='referrer_id') THEN
+                        ALTER TABLE users ADD COLUMN referrer_id BIGINT DEFAULT NULL;
+                    END IF;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='users' AND column_name='captcha_verified') THEN
+                        ALTER TABLE users ADD COLUMN captcha_verified INTEGER DEFAULT 0;
+                    END IF;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='users' AND column_name='created_at') THEN
+                        ALTER TABLE users ADD COLUMN created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
+                    END IF;
+                END $$;
+            """)
+
+            # ✅ اضافه کردن ستون‌های گم‌شده به جدول games
             cursor.execute("""
                 DO $$
                 BEGIN
@@ -172,8 +195,15 @@ def init_db():
                     IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='games' AND column_name='opponent_rolls_list') THEN
                         ALTER TABLE games ADD COLUMN opponent_rolls_list TEXT DEFAULT '';
                     END IF;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='games' AND column_name='message_id') THEN
+                        ALTER TABLE games ADD COLUMN message_id BIGINT DEFAULT NULL;
+                    END IF;
+                    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='games' AND column_name='finished_at') THEN
+                        ALTER TABLE games ADD COLUMN finished_at TIMESTAMP DEFAULT NULL;
+                    END IF;
                 END $$;
             """)
+
             cursor.execute("INSERT INTO settings(key, value) VALUES ('bot_enabled', '1') ON CONFLICT (key) DO NOTHING")
             cursor.execute("INSERT INTO settings(key, value) VALUES ('referral_reward', %s) ON CONFLICT (key) DO NOTHING",
                            (str(DEFAULT_REFERRAL_REWARD),))
