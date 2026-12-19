@@ -163,7 +163,6 @@ def init_db():
                 banned_by BIGINT DEFAULT NULL
             )""")
 
-            # ✅ اضافه کردن ستون‌های گم‌شده به جدول users (اگه جدول قدیمی باشه)
             cursor.execute("""
                 DO $$
                 BEGIN
@@ -185,7 +184,6 @@ def init_db():
                 END $$;
             """)
 
-            # ✅ اضافه کردن ستون‌های گم‌شده به جدول games
             cursor.execute("""
                 DO $$
                 BEGIN
@@ -305,28 +303,31 @@ def unban_user(user_id):
             db.commit()
 
 def auto_ban_invalid_users():
-    with get_db() as db:
-        with db.cursor(cursor_factory=psycopg2.extras.DictCursor) as cursor:
-            cursor.execute("SELECT user_id, first_name, username FROM users")
-            rows = cursor.fetchall()
-    count = 0
-    for r in rows:
-        uid = int(r["user_id"])
-        if is_owner(uid) or is_banned(uid):
-            continue
-        name = (r["first_name"] or "").strip()
-        reason = None
-        if not name:
-            reason = "بدون اسم"
-        else:
-            for d in DOT_CHARS:
-                if d in name:
-                    reason = f"اسم شامل نقطه ({d})"
-                    break
-        if reason:
-            ban_user(uid, reason=f"auto: {reason}", zero_balance=False)
-            count += 1
-    logger.info("Auto-ban: %s user(s) banned.", count)
+    try:
+        with get_db() as db:
+            with db.cursor(cursor_factory=psycopg2.extras.DictCursor) as cursor:
+                cursor.execute("SELECT user_id, first_name, username FROM users")
+                rows = cursor.fetchall()
+        count = 0
+        for r in rows:
+            uid = int(r["user_id"])
+            if is_owner(uid) or is_banned(uid):
+                continue
+            name = (r["first_name"] or "").strip()
+            reason = None
+            if not name:
+                reason = "بدون اسم"
+            else:
+                for d in DOT_CHARS:
+                    if d in name:
+                        reason = f"اسم شامل نقطه ({d})"
+                        break
+            if reason:
+                ban_user(uid, reason=f"auto: {reason}", zero_balance=False)
+                count += 1
+        logger.info("Auto-ban: %s user(s) banned.", count)
+    except Exception:
+        logger.exception("auto_ban_invalid_users failed (ignored)")
 
 def ensure_user(user):
     if not user:
@@ -786,7 +787,6 @@ async def show_balance(update, context, target=None):
         toman_str = "در دسترس نیست"
     name = user.first_name or "کاربر"
     text = (
-        f"╭━━━ 👤 BET_TEK 🎮 ━━━╮\n\n"
         f"👤 {safe_name(name)}\n"
         f"🆔 #{user.id}\n\n"
         f"💰 موجودی شما\n"
@@ -794,8 +794,7 @@ async def show_balance(update, context, target=None):
         f"│  {balance_str} {CURRENCY}\n"
         f"└─────────────────┘\n"
         f"💵 {usd_str}\n"
-        f"💸 {toman_str}\n\n"
-        f"╰━━━━━━━━━━━━━━━━━╯"
+        f"💸 {toman_str}"
     )
     if target:
         await safe_send_message(context.bot, target, text, parse_mode="HTML")
@@ -2501,11 +2500,15 @@ async def error_handler(update, context):
 def main():
     if not BOT_TOKEN:
         raise RuntimeError("BOT_TOKEN تنظیم نشده است.")
+    logger.info("Step 1: init_db_pool")
     init_db_pool()
+    logger.info("Step 2: init_db")
     init_db()
+    logger.info("Step 3: auto_ban_invalid_users")
     auto_ban_invalid_users()
+    logger.info("Step 4: building application")
     application = (Application.builder().token(BOT_TOKEN).connect_timeout(30).read_timeout(30).write_timeout(30).pool_timeout(30).build())
-
+    logger.info("Step 5: registering handlers")
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CommandHandler("help", help_command))
     application.add_handler(CommandHandler("balance", balance_command))
@@ -2531,16 +2534,8 @@ def main():
     application.add_error_handler(error_handler)
     if application.job_queue:
         application.job_queue.run_repeating(cleanup_job, interval=300, first=60)
-
-    PORT = int(os.environ.get("PORT", 8443))
-    WEBHOOK_URL = os.environ.get("WEBHOOK_URL", "").strip()
-
-    if WEBHOOK_URL:
-        application.run_webhook(listen="0.0.0.0", port=PORT, url_path="/webhook",
-                                webhook_url=f"{WEBHOOK_URL}/webhook", drop_pending_updates=False,
-                                allowed_updates=Update.ALL_TYPES)
-    else:
-        application.run_polling(allowed_updates=Update.ALL_TYPES, drop_pending_updates=False)
+    logger.info("Step 6: starting polling")
+    application.run_polling(allowed_updates=Update.ALL_TYPES, drop_pending_updates=False)
 
 if __name__ == "__main__":
     main()
