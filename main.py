@@ -36,9 +36,6 @@ CHANNEL_1_URL = "https://t.me/gap_bet1"
 CHANNEL_2_USERNAME = "@gbnp_ton"
 CHANNEL_2_URL = "https://t.me/gbnp_ton"
 
-GAME_CHAT_USERNAME = "GAP_BAZIN1"
-GROUP_URL = "https://t.me/GAP_BAZIN1"
-
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
     "postgresql://postgres.uuijbdccragxaumbblhw:Mmad1365277356@aws-0-eu-west-1.pooler.supabase.com:6543/postgres"
