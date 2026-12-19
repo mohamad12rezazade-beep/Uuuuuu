@@ -36,17 +36,18 @@ CHANNEL_1_URL = "https://t.me/gap_bet1"
 CHANNEL_2_USERNAME = "@gbnp_ton"
 CHANNEL_2_URL = "https://t.me/gbnp_ton"
 
-GAME_CHAT_USERNAME = "gap_bet1"
-GROUP_URL = "https://t.me/gap_bet1"
+GAME_CHAT_USERNAME = "GAP_BAZIN1"
+GROUP_URL = "https://t.me/GAP_BAZIN1"
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "postgresql://postgres.pqvuttwpkmhjhnccflxi:Mmad1365277356@aws-0-ap-south-1.pooler.supabase.com:5432/postgres"
+    "postgresql://postgres.pqvuttwpkmhjhnccflxi:YOUR_PASSWORD@aws-0-ap-south-1.pooler.supabase.com:5432/postgres"
 )
 
 CURRENCY = "DOGS"
 MIN_GAME_BET = Decimal("50")
 MAX_GAME_BET = None
+MAX_BET_BET_GAMES = Decimal("5000")   # ✅ حداکثر شرط زوج/فرد/بالا/پایین
 MAX_GAME_COUNT_USER = 5
 MAX_GAME_COUNT_BOT = 1
 DEFAULT_REFERRAL_REWARD = Decimal("100")
@@ -672,10 +673,10 @@ async def send_start_menu(context, chat_id, user_id):
         f"از دکمه‌های پایین صفحه استفاده کنید 👇\n\n"
         f"🎮 بازی فقط در گپ:\n{GROUP_URL}\n\n"
         f"مثال‌ها:\n"
-        f"<code>50 زوج</code> — شرط زوج (ضریب 1.8)\n"
-        f"<code>50 فرد</code> — شرط فرد (ضریب 1.8)\n"
-        f"<code>50 بالا</code> — شرط بالا (ضریب 1.7)\n"
-        f"<code>50 پایین</code> — شرط پایین (ضریب 1.7)\n"
+        f"<code>50 زوج</code> یا <code>50زوج</code> یا <code>50ز</code>\n"
+        f"<code>50 فرد</code> یا <code>50ف</code>\n"
+        f"<code>50 بالا</code> یا <code>50ب</code>\n"
+        f"<code>50 پایین</code> یا <code>50پ</code>\n"
         f"<code>تاس 50</code> — بازی تاس"
     )
     kwargs = {"parse_mode": "HTML"}
@@ -814,15 +815,16 @@ async def show_help(update, context, target=None):
         f"🏧 برداشت DOGS — حداقل {money(MIN_WITHDRAWAL)} {CURRENCY}\n\n"
         f"🔄 انتقال:\n<code>انتقال 50</code> یا <code>انتقال 50 123456789</code>\n\n"
         f"🎮 بازی‌ها (فقط در گپ):\n"
-        f"• <code>50 زوج</code> — ضریب 1.8 (برد: 2،4،6)\n"
-        f"• <code>50 فرد</code> — ضریب 1.8 (برد: 1،3،5)\n"
-        f"• <code>50 بالا</code> — ضریب 1.7 (برد: 4،5،6)\n"
-        f"• <code>50 پایین</code> — ضریب 1.7 (برد: 1،2،3)\n"
+        f"• <code>50 زوج</code> یا <code>50ز</code> — ضریب 1.8 (برد: 2،4،6)\n"
+        f"• <code>50 فرد</code> یا <code>50ف</code> — ضریب 1.8 (برد: 1،3،5)\n"
+        f"• <code>50 بالا</code> یا <code>50ب</code> — ضریب 1.7 (برد: 4،5،6)\n"
+        f"• <code>50 پایین</code> یا <code>50پ</code> — ضریب 1.7 (برد: 1،2،3)\n"
         f"• <code>تاس 50</code> — ضریب 1.8\n"
         f"• <code>دارت 50</code> — ضریب 1.8\n"
         f"• <code>بولینگ 50</code> — ضریب 1.8\n"
         f"• <code>بسکتبال 50</code> — ضریب 1.8\n\n"
         f"حداقل شرط: {money(MIN_GAME_BET)} {CURRENCY}\n"
+        f"حداکثر شرط زوج/فرد/بالا/پایین: {money(MAX_BET_BET_GAMES)} {CURRENCY}\n"
         f"کمیسیون ربات: 5% از کل پول بازی"
     )
     if target:
@@ -1469,17 +1471,6 @@ GAME_INFO = {
     "low": ("📉", "پایین"),
 }
 
-GAME_NAMES = {
-    "تاس": "dice", "dice": "dice",
-    "دارت": "darts", "دارتس": "darts", "darts": "darts",
-    "بولینگ": "bowling", "بولينگ": "bowling", "bowling": "bowling",
-    "بسکتبال": "basketball", "basketball": "basketball",
-    "زوج": "even", "even": "even",
-    "فرد": "odd", "odd": "odd",
-    "بالا": "high", "high": "high",
-    "پایین": "low", "low": "low",
-}
-
 GAME_EMOJI = {
     "dice": "🎲", "darts": "🎯", "bowling": "🎳", "basketball": "🏀",
     "even": "🎲", "odd": "🎲", "high": "🎲", "low": "🎲",
@@ -1496,32 +1487,58 @@ def get_multiplier(game_type):
     return MULT_OTHER_GAME
 
 def parse_game(text):
+    """پارس همه فرمت‌ها: 50 زوج، 50زوج، زوج 50، ز 50، 50ف، ۵۰ فرد، 50 بالا، 50 ب و..."""
     text = normalize_digits(text.strip())
-    m = re.match(r"^([^\s]+)\s+([0-9]+(?:\.[0-9]+)?)$", text)
+
+    names = {
+        # بازی‌های امتیازی
+        "تاس": "dice", "dice": "dice",
+        "دارت": "darts", "دارتس": "darts", "darts": "darts",
+        "بولینگ": "bowling", "بولينگ": "bowling", "bowling": "bowling",
+        "بسکتبال": "basketball", "basketball": "basketball",
+        # بازی‌های شرطی - کامل
+        "زوج": "even", "even": "even",
+        "فرد": "odd", "odd": "odd",
+        "بالا": "high", "high": "high",
+        "پایین": "low", "low": "low",
+        # بازی‌های شرطی - کوتاه
+        "ز": "even",
+        "ف": "odd",
+        "ب": "high",
+        "پ": "low",
+    }
+
+    # الگو ۱: تعداد + اسم + شرط
+    m = re.match(r"^(\d+)\s*([^\s\d]+)\s*(\d+(?:\.\d+)?)$", text)
     if m:
-        name = m.group(1).lower()
-        bet = parse_amount(m.group(2))
-        if name in GAME_NAMES and bet is not None:
-            return (1, GAME_NAMES[name], bet)
-    m3 = re.match(r"^([0-9]+(?:\.[0-9]+)?)\s+([^\s]+)$", text)
-    if m3:
-        bet = parse_amount(m3.group(1))
-        name = m3.group(2).lower()
-        if name in GAME_NAMES and bet is not None:
-            return (1, GAME_NAMES[name], bet)
-    m2 = re.match(r"^(\d+)\s+([^\s]+)\s+([0-9]+(?:\.[0-9]+)?)$", text)
-    if m2:
-        count = int(m2.group(1))
-        name = m2.group(2).lower()
-        bet = parse_amount(m2.group(3))
-        if count < 1 or name not in GAME_NAMES:
+        count = int(m.group(1))
+        name = m.group(2).strip().lower()
+        bet = parse_amount(m.group(3))
+        if count < 1 or bet is None or name not in names:
             return None
-        gt = GAME_NAMES[name]
+        gt = names[name]
         if gt in BET_GAMES:
             return (1, gt, bet)
         if count > MAX_GAME_COUNT_USER:
             return "count_too_high"
         return (count, gt, bet)
+
+    # الگو ۲: اسم + شرط
+    m = re.match(r"^([^\s\d]+)\s*(\d+(?:\.\d+)?)$", text)
+    if m:
+        name = m.group(1).strip().lower()
+        bet = parse_amount(m.group(2))
+        if name in names and bet is not None:
+            return (1, names[name], bet)
+
+    # الگو ۳: شرط + اسم
+    m = re.match(r"^(\d+(?:\.\d+)?)\s*([^\s\d]+)$", text)
+    if m:
+        bet = parse_amount(m.group(1))
+        name = m.group(2).strip().lower()
+        if name in names and bet is not None:
+            return (1, names[name], bet)
+
     return None
 
 def get_active_game_for_user(chat_id, user_id):
@@ -1563,6 +1580,11 @@ async def create_game(update, context, count, game_type, bet):
 
     # ===== بازی‌های زوج/فرد/بالا/پایین — ربات خودش تاس میندازه =====
     if game_type in BET_GAMES:
+        if bet > MAX_BET_BET_GAMES:
+            await update.message.reply_text(
+                f"❌ حداکثر شرط برای این بازی {money(MAX_BET_BET_GAMES)} {CURRENCY} است."
+            )
+            return
         active = get_active_game_for_user(chat.id, user.id)
         if active:
             await update.message.reply_text("⏳ <b>شما در حال حاضر در یک بازی مشغول هستید.</b>", parse_mode="HTML")
@@ -1570,10 +1592,16 @@ async def create_game(update, context, count, game_type, bet):
         try:
             change_balance(user.id, -bet, "bet_game", f"Bet {game_type}")
         except ValueError:
-            await update.message.reply_text(f"❌ موجودی شما کافی نیست.\n💰 موجودی: {money(get_balance(user.id))} {CURRENCY}")
+            await update.message.reply_text(
+                f"❌ موجودی شما کافی نیست.\n💰 موجودی: {money(get_balance(user.id))} {CURRENCY}"
+            )
             return
 
-        dice_msg = await safe_send_dice(context.bot, chat.id, "🎲", reply_to_message_id=update.message.message_id)
+        # ربات تاس میندازه (ریپلای به پیام کاربر)
+        dice_msg = await safe_send_dice(
+            context.bot, chat.id, "🎲",
+            reply_to_message_id=update.message.message_id,
+        )
         if not dice_msg:
             try:
                 change_balance(user.id, bet, "bet_refund", "Roll failed")
@@ -1583,36 +1611,26 @@ async def create_game(update, context, count, game_type, bet):
 
         dice_val = dice_msg.dice.value
         if game_type == "even":
-            win = dice_val in (2, 4, 6)
-            mult = MULT_DICE_EVEN_ODD
+            win = dice_val in (2, 4, 6); mult = MULT_DICE_EVEN_ODD
         elif game_type == "odd":
-            win = dice_val in (1, 3, 5)
-            mult = MULT_DICE_EVEN_ODD
+            win = dice_val in (1, 3, 5); mult = MULT_DICE_EVEN_ODD
         elif game_type == "high":
-            win = dice_val in (4, 5, 6)
-            mult = MULT_DICE_UP_DOWN
+            win = dice_val in (4, 5, 6); mult = MULT_DICE_UP_DOWN
         else:
-            win = dice_val in (1, 2, 3)
-            mult = MULT_DICE_UP_DOWN
+            win = dice_val in (1, 2, 3); mult = MULT_DICE_UP_DOWN
 
         pool = bet * 2
         payout = (bet * mult).quantize(Decimal("0.00000001"))
         commission = pool - payout
 
         if win:
-            try:
-                change_balance(user.id, payout, "bet_win", f"Bet {game_type} win")
-            except Exception:
-                pass
-            try:
-                change_balance(OWNER_ID, commission, "commission", f"Bet {game_type}")
-            except Exception:
-                pass
+            try: change_balance(user.id, payout, "bet_win", f"Bet {game_type} win")
+            except Exception: pass
+            try: change_balance(OWNER_ID, commission, "commission", f"Bet {game_type}")
+            except Exception: pass
         else:
-            try:
-                change_balance(OWNER_ID, bet, "commission", f"Bet {game_type} loss")
-            except Exception:
-                pass
+            try: change_balance(OWNER_ID, bet, "commission", f"Bet {game_type} loss")
+            except Exception: pass
 
         new_balance = get_balance(user.id)
         emoji, name = GAME_INFO[game_type]
@@ -1636,11 +1654,13 @@ async def create_game(update, context, count, game_type, bet):
                 f"📊  ضریب:   {mult}x\n"
                 f"💼  موجودی: {money_comma(new_balance)}"
             )
-        await safe_send_message(context.bot, chat.id, text, parse_mode="HTML",
-                                reply_to_message_id=update.message.message_id)
+        await safe_send_message(
+            context.bot, chat.id, text, parse_mode="HTML",
+            reply_to_message_id=update.message.message_id,
+        )
         return
 
-    # ===== بازی‌های تاس/دارت/بولینگ/بسکتبال =====
+    # ===== بازی‌های امتیازی (تاس/دارت/بولینگ/بسکتبال) =====
     if count > MAX_GAME_COUNT_USER:
         await update.message.reply_text(f"❌ حداکثر تعداد پرتاب {MAX_GAME_COUNT_USER} است.")
         return
@@ -1653,7 +1673,9 @@ async def create_game(update, context, count, game_type, bet):
     try:
         change_balance(user.id, -bet, "game_bet", f"Game {game_type}")
     except ValueError:
-        await update.message.reply_text(f"❌ موجودی شما کافی نیست.\n💰 موجودی: {money(get_balance(user.id))} {CURRENCY}")
+        await update.message.reply_text(
+            f"❌ موجودی شما کافی نیست.\n💰 موجودی: {money(get_balance(user.id))} {CURRENCY}"
+        )
         return
 
     with get_db() as db:
@@ -1668,10 +1690,8 @@ async def create_game(update, context, count, game_type, bet):
                 db.commit()
         except Exception:
             db.rollback()
-            try:
-                change_balance(user.id, bet, "game_create_rollback", f"Game create rollback {game_type}")
-            except Exception:
-                pass
+            try: change_balance(user.id, bet, "game_create_rollback", f"Game create rollback {game_type}")
+            except Exception: pass
             await update.message.reply_text("❌ ساخت بازی انجام نشد.")
             return
 
