@@ -56,9 +56,9 @@ GAME_TIMEOUT_MINUTES = 30
 GAME_TIMER_SECONDS = 60
 HOUSE_FEE = Decimal("0.05")
 
-MULT_DICE_UP_DOWN = Decimal("1.7")
+MULT_DICE_UP_DOWN = Decimal("1.8")
 MULT_DICE_EVEN_ODD = Decimal("1.8")
-MULT_OTHER_GAME = Decimal("1.8")
+MULT_OTHER_GAME = Decimal("1.9")
 
 PENDING_PROOF: dict = {}
 PENDING_CAPTCHA: dict = {}
