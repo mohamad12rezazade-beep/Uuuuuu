@@ -28,7 +28,7 @@ from telegram.ext import (
 # ============================================================
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
-OWNER_ID = int(os.getenv("OWNER_ID", "9259111944"))
+OWNER_ID = int(os.getenv("OWNER_ID", "8935601841"))
 OWNER_IDS = {OWNER_ID}
 
 CHANNEL_1_USERNAME = "@gap_bet1"
@@ -36,9 +36,13 @@ CHANNEL_1_URL = "https://t.me/gap_bet1"
 CHANNEL_2_USERNAME = "@gbnp_ton"
 CHANNEL_2_URL = "https://t.me/gbnp_ton"
 
+GAME_CHAT_USERNAME = "GAP_BAZIN1"
+GROUP_URL = "https://t.me/GAP_BAZIN1"
+
+# ✅ DATABASE جدید (project ref جدید، پورت 5432 برای GitHub Actions / IPv4)
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "postgresql://postgres.uuijbdccragxaumbblhw:Mmad1365277356@aws-0-eu-west-1.pooler.supabase.com:6543/postgres"
+    "postgresql://postgres.pqvuttwpkmhjhnccflxi:YOUR_PASSWORD@aws-0-ap-south-1.pooler.supabase.com:5432/postgres"
 )
 
 CURRENCY = "DOGS"
@@ -79,6 +83,7 @@ def init_db_pool():
             logger.info("Database pool created.")
         except Exception as e:
             logger.error(f"Error creating DB pool: {e}")
+            raise
 
 @contextmanager
 def get_db():
@@ -2126,7 +2131,6 @@ async def finish_game(context, game_id):
                 c_total = int(game["creator_total"])
                 o_total = int(game["opponent_total"])
 
-                # منطق برد/باخت
                 winner_id = None
                 win_flag_creator = None
 
@@ -2144,7 +2148,7 @@ async def finish_game(context, game_id):
                     elif gt == "high":
                         win_flag_creator = first_roll in (4, 5, 6)
                         mult = MULT_DICE_UP_DOWN
-                    else:  # low
+                    else:
                         win_flag_creator = first_roll in (1, 2, 3)
                         mult = MULT_DICE_UP_DOWN
                     winner_id = c_id if win_flag_creator else (int(o_id) if o_id and int(o_id) > 0 else -1)
@@ -2269,7 +2273,6 @@ async def text_handler(update, context):
             ban_user(user.id, reason=get_ban_reason(user), banned_by=None, zero_balance=False)
             return
 
-    # کپچای متنی
     if await captcha_text_handler(update, context):
         return
 
