@@ -28,7 +28,7 @@ from telegram.ext import (
 # ============================================================
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
-OWNER_ID = int(os.getenv("OWNER_ID", "8935601841"))
+OWNER_ID = int(os.getenv("OWNER_ID", "9259111944"))
 OWNER_IDS = {OWNER_ID}
 
 CHANNEL_1_USERNAME = "@gap_bet1"
@@ -36,8 +36,8 @@ CHANNEL_1_URL = "https://t.me/gap_bet1"
 CHANNEL_2_USERNAME = "@gbnp_ton"
 CHANNEL_2_URL = "https://t.me/gbnp_ton"
 
-GAME_CHAT_USERNAME = "GAP_BAZIN1"
-GROUP_URL = "https://t.me/GAP_BAZIN1"
+GAME_CHAT_USERNAME = "@gap_bet1"
+GROUP_URL = "https://t.me/gap_bet1"
 
 # ✅ DATABASE جدید (project ref جدید، پورت 5432 برای GitHub Actions / IPv4)
 DATABASE_URL = os.getenv(
