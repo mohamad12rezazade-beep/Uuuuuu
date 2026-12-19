@@ -28,7 +28,7 @@ from telegram.ext import (
 # ============================================================
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
-OWNER_ID = int(os.getenv("OWNER_ID", "9259111944"))
+OWNER_ID = int(os.getenv("OWNER_ID", "8935601841"))
 OWNER_IDS = {OWNER_ID}
 
 CHANNEL_1_USERNAME = "@gap_bet1"
@@ -36,12 +36,12 @@ CHANNEL_1_URL = "https://t.me/gap_bet1"
 CHANNEL_2_USERNAME = "@gbnp_ton"
 CHANNEL_2_URL = "https://t.me/gbnp_ton"
 
-GAME_CHAT_USERNAME = "gap_bet1"
-GROUP_URL = "https://t.me/gap_bet1"
+GAME_CHAT_USERNAME = "GAP_BAZIN1"
+GROUP_URL = "https://t.me/GAP_BAZIN1"
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "postgresql://postgres.pqvuttwpkmhjhnccflxi:Mmad1365277356@aws-0-ap-south-1.pooler.supabase.com:5432/postgres"
+    "postgresql://postgres.pqvuttwpkmhjhnccflxi:YOUR_PASSWORD@aws-0-ap-south-1.pooler.supabase.com:5432/postgres"
 )
 
 CURRENCY = "DOGS"
@@ -303,13 +303,22 @@ def unban_user(user_id):
             db.commit()
 
 def auto_ban_invalid_users():
+    # مرحله ۱: فقط لیست رو بگیر و connection رو آزاد کن
+    rows = []
     try:
         with get_db() as db:
             with db.cursor(cursor_factory=psycopg2.extras.DictCursor) as cursor:
                 cursor.execute("SELECT user_id, first_name, username FROM users")
                 rows = cursor.fetchall()
-        count = 0
-        for r in rows:
+            db.commit()
+    except Exception:
+        logger.exception("auto_ban_invalid_users: select failed")
+        return
+
+    # مرحله ۲: حالا connection آزاد شده، یکی‌یکی بن کن
+    count = 0
+    for r in rows:
+        try:
             uid = int(r["user_id"])
             if is_owner(uid) or is_banned(uid):
                 continue
@@ -325,9 +334,9 @@ def auto_ban_invalid_users():
             if reason:
                 ban_user(uid, reason=f"auto: {reason}", zero_balance=False)
                 count += 1
-        logger.info("Auto-ban: %s user(s) banned.", count)
-    except Exception:
-        logger.exception("auto_ban_invalid_users failed (ignored)")
+        except Exception:
+            logger.exception(f"auto_ban: failed for {r.get('user_id')}")
+    logger.info("Auto-ban: %s user(s) banned.", count)
 
 def ensure_user(user):
     if not user:
