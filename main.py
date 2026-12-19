@@ -42,7 +42,7 @@ GROUP_URL = "https://t.me/gap_bet1"
 # ✅ DATABASE جدید (project ref جدید، پورت 5432 برای GitHub Actions / IPv4)
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "postgresql://postgres.pqvuttwpkmhjhnccflxi:YOUR_PASSWORD@aws-0-ap-south-1.pooler.supabase.com:5432/postgres"
+    "postgresql://postgres.pqvuttwpkmhjhnccflxi:Mmad1365277356@aws-0-ap-south-1.pooler.supabase.com:5432/postgres"
 )
 
 CURRENCY = "DOGS"
