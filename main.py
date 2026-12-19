@@ -36,16 +36,16 @@ CHANNEL_1_URL = "https://t.me/gap_bet1"
 CHANNEL_2_USERNAME = "@gbnp_ton"
 CHANNEL_2_URL = "https://t.me/gbnp_ton"
 
-GAME_CHAT_USERNAME = "gap_bet1"
-GROUP_URL = "https://t.me/gap_bet1"
+GAME_CHAT_USERNAME = "GAP_BAZIN1"
+GROUP_URL = "https://t.me/GAP_BAZIN1"
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "postgresql://postgres.pqvuttwpkmhjhnccflxi:Mmad1365277356@aws-0-ap-south-1.pooler.supabase.com:5432/postgres"
+    "postgresql://postgres.pqvuttwpkmhjhnccflxi:YOUR_PASSWORD@aws-0-ap-south-1.pooler.supabase.com:5432/postgres"
 )
 
 CURRENCY = "DOGS"
-MIN_GAME_BET = Decimal("1")
+MIN_GAME_BET = Decimal("50")
 MAX_GAME_BET = None
 MAX_GAME_COUNT_USER = 5
 MAX_GAME_COUNT_BOT = 2
@@ -303,7 +303,6 @@ def unban_user(user_id):
             db.commit()
 
 def auto_ban_invalid_users():
-    # مرحله ۱: فقط لیست رو بگیر و connection رو آزاد کن
     rows = []
     try:
         with get_db() as db:
@@ -314,8 +313,6 @@ def auto_ban_invalid_users():
     except Exception:
         logger.exception("auto_ban_invalid_users: select failed")
         return
-
-    # مرحله ۲: حالا connection آزاد شده، یکی‌یکی بن کن
     count = 0
     for r in rows:
         try:
@@ -732,11 +729,11 @@ async def send_start_menu(context, chat_id, user_id):
         f"از دکمه‌های پایین صفحه استفاده کنید 👇\n\n"
         f"🎮 بازی فقط در گپ:\n{GROUP_URL}\n\n"
         f"مثال‌ها:\n"
-        f"<code>تاس 50</code> — بازی تاس\n"
-        f"<code>زوج 50</code> — شرط زوج (ضریب 1.8)\n"
-        f"<code>فرد 50</code> — شرط فرد (ضریب 1.8)\n"
-        f"<code>بالا 50</code> — شرط بالا (ضریب 1.7)\n"
-        f"<code>پایین 50</code> — شرط پایین (ضریب 1.7)"
+        f"<code>50 زوج</code> — شرط زوج (ضریب 1.8)\n"
+        f"<code>50 فرد</code> — شرط فرد (ضریب 1.8)\n"
+        f"<code>50 بالا</code> — شرط بالا (ضریب 1.7)\n"
+        f"<code>50 پایین</code> — شرط پایین (ضریب 1.7)\n"
+        f"<code>تاس 50</code> — بازی تاس"
     )
     kwargs = {"parse_mode": "HTML"}
     if is_pv_chat_id(chat_id):
@@ -874,14 +871,14 @@ async def show_help(update, context, target=None):
         f"🏧 برداشت DOGS — حداقل {money(MIN_WITHDRAWAL)} {CURRENCY}\n\n"
         f"🔄 انتقال:\n<code>انتقال 50</code> یا <code>انتقال 50 123456789</code>\n\n"
         f"🎮 بازی‌ها (فقط در گپ):\n"
+        f"• <code>50 زوج</code> — ضریب 1.8 (برد: 2،4،6)\n"
+        f"• <code>50 فرد</code> — ضریب 1.8 (برد: 1،3،5)\n"
+        f"• <code>50 بالا</code> — ضریب 1.7 (برد: 4،5،6)\n"
+        f"• <code>50 پایین</code> — ضریب 1.7 (برد: 1،2،3)\n"
         f"• <code>تاس 50</code> — ضریب 1.8\n"
         f"• <code>دارت 50</code> — ضریب 1.8\n"
         f"• <code>بولینگ 50</code> — ضریب 1.8\n"
-        f"• <code>بسکتبال 50</code> — ضریب 1.8\n"
-        f"• <code>زوج 50</code> — ضریب 1.8 (برد: 2،4،6)\n"
-        f"• <code>فرد 50</code> — ضریب 1.8 (برد: 1،3،5)\n"
-        f"• <code>بالا 50</code> — ضریب 1.7 (برد: 4،5،6)\n"
-        f"• <code>پایین 50</code> — ضریب 1.7 (برد: 1،2،3)\n\n"
+        f"• <code>بسکتبال 50</code> — ضریب 1.8\n\n"
         f"حداقل شرط: {money(MIN_GAME_BET)} {CURRENCY}\n"
         f"کمیسیون ربات: 5% از کل پول بازی"
     )
@@ -981,7 +978,7 @@ async def handle_withdraw_amount(update, context, text):
     await message.reply_text(
         "🆔 حالا <b>آیدی عددی تلگرام</b> خود را ارسال کنید.\n\n"
         "⚠️ این آیدی برای تحویل DOGS استفاده می‌شود.\n"
-        "مثال:\n<code>8935601841</code>\n\n"
+        "مثال:\n<code>9259111944</code>\n\n"
         "برای لغو: <code>لغو</code>",
         parse_mode="HTML"
     )
@@ -990,7 +987,7 @@ async def handle_withdraw_target_id(update, context, target_text):
     message, user = update.message, update.effective_user
     target_text = normalize_digits(target_text.strip())
     if not re.match(r"^\d{5,15}$", target_text):
-        await message.reply_text("❌ آیدی عددی معتبر نیست.\nباید فقط عدد باشد (۵ تا ۱۵ رقم).\nمثال: <code>8935601841</code>\n\nبرای لغو: <code>لغو</code>", parse_mode="HTML")
+        await message.reply_text("❌ آیدی عددی معتبر نیست.\nباید فقط عدد باشد (۵ تا ۱۵ رقم).\nمثال: <code>9259111944</code>\n\nبرای لغو: <code>لغو</code>", parse_mode="HTML")
         return
     target_id = int(target_text)
     try:
@@ -1087,7 +1084,7 @@ async def ask_admin_balance(update, context, operation):
     await update.message.reply_text(
         f"{title}\n\n"
         f"فرمت ارسال:\n<code>آیدی_عددی مبلغ</code>\n\n"
-        f"مثال:\n<code>8935601841 100</code>\n\n"
+        f"مثال:\n<code>9259111944 100</code>\n\n"
         f"برای لغو: <code>لغو</code>",
         **kwargs
     )
@@ -1111,7 +1108,7 @@ async def admin_balance_by_id(update, context):
         return True
     match = re.match(r"^(\d+)\s+([0-9]+(?:\.[0-9]+)?)$", text)
     if not match:
-        await update.message.reply_text("❌ فرمت اشتباه.\n\nمثال:\n<code>8935601841 100</code>\n\nبرای لغو: <code>لغو</code>", parse_mode="HTML")
+        await update.message.reply_text("❌ فرمت اشتباه.\n\nمثال:\n<code>9259111944 100</code>\n\nبرای لغو: <code>لغو</code>", parse_mode="HTML")
         return True
     target_id = int(match.group(1))
     amount = parse_amount(match.group(2))
@@ -1557,12 +1554,21 @@ def get_multiplier(game_type):
 
 def parse_game(text):
     text = normalize_digits(text.strip())
+    # فرمت ۱: اسم + مبلغ (مثال: "زوج 50" یا "تاس 50")
     m = re.match(r"^([^\s]+)\s+([0-9]+(?:\.[0-9]+)?)$", text)
     if m:
         name = m.group(1).lower()
         bet = parse_amount(m.group(2))
         if name in GAME_NAMES and bet is not None:
             return (1, GAME_NAMES[name], bet)
+    # فرمت ۲: مبلغ + اسم (مثال: "50 زوج" یا "50 تاس")
+    m3 = re.match(r"^([0-9]+(?:\.[0-9]+)?)\s+([^\s]+)$", text)
+    if m3:
+        bet = parse_amount(m3.group(1))
+        name = m3.group(2).lower()
+        if name in GAME_NAMES and bet is not None:
+            return (1, GAME_NAMES[name], bet)
+    # فرمت ۳: تعداد + اسم + مبلغ (مثال: "3 تاس 50")
     m2 = re.match(r"^(\d+)\s+([^\s]+)\s+([0-9]+(?:\.[0-9]+)?)$", text)
     if m2:
         count = int(m2.group(1))
